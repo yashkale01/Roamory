@@ -1,12 +1,11 @@
-const { pool }= require('../db/dbConnection')
-const { validationResult }= require('express-validator')
-const jwt= require('jsonwebtoken')
-const bcrypt = require('bcrypt')
-const userService= require('../services/userService')
+const express = require('express')
+const { pool } = require('../db/dbConnection')
+const { validationResult } = require('express-validator')
+const tripUserService = require('../services/userService')
 
 exports.getUsers= async (req, res)=> {
     try {
-        const user= await pool.query('SELECT * FROM auth_schema.users')
+        const user= await pool.query('SELECT * FROM users_schema.users')
         res.status(200).json({message: "User retrieved successfully", user})
     }
     catch (err) {
@@ -15,58 +14,80 @@ exports.getUsers= async (req, res)=> {
     }
 }
 
-exports.registerUser= async (req, res)=> {
+exports.getUser= async (req, res)=> {
     try {
-        const errors= validationResult(req)
-        if (!errors.isEmpty()) {
-            return res.status(400).json({errors: errors.array()})
-        }
-
-        const {fullname, email, password, role, image}= req.body;
-
-        const hashedPassword= await bcrypt.hash(password, 10)
-
-        const user= await userService.createUser({
-            fullname,
-            email,
-            password: hashedPassword,
-            role,
-            image
-        })
-
-        const token= jwt.sign({email: user.email, role: user.role}, process.env.JWT_SECRET, {expiresIn: '1h'})
-        res.status(201).json({message: "User registered successfully", user, token})
+        const user_id= req.params.userId;
+        const user= await pool.query('SELECT * FROM users_schema.users WHERE id = $1', [user_id]);
+        res.status(200).json({message: "User retrieved successfully", user})
     }
     catch (err) {
-        console.error('Error creating user:', err)
-        res.status(500).json({message: "Error creating user"})
+        console.error('Error retrieving user:', err)
+        res.status(500).json({message: "Error retrieving user"})
     }
 }
 
-exports.loginUser= async (req, res)=> {
-    try {
-        const errors= validationResult(req);
-        if(!errors.isEmpty()) {
-            return res.status(400).json({errors: errors.array()})
-        }
-        const {email, password, role}= req.body
-
-        const user= await pool.query('select id, password from auth_schema.users where email= $1 and role=$2 limit 1', [email, role])
-
-        if(user.rows.length === 0) {
-            return res.status(400).json({message: "Invalid email or role"})
+exports.addUser= async(req, res)=> {
+    try{
+        const errors = validationResult(req)
+        if (!errors.isEmpty()) {
+            return res.status(400).json({ errors: errors.array() })
         }
 
-        const isPasswordValid= await bcrypt.compare(password, user.rows[0].password)
-        if(!isPasswordValid) {
-            return res.status(400).json({message: "Invalid password"})
-        }
+        const {user_id, id, phone, city, state, country}= req.body;
 
-        const token= jwt.sign({email, role}, process.env.JWT_SECRET, {expiresIn: '1h'})
-        res.status(200).json({message: "User logged in successfully", token})
+        const user= await userService.createUser({
+            user_id,
+            id,
+            phone,
+            city,
+            state,
+            country
+        })
+
+        res.status(201).json({ message: "User added successfully", user })
     }
     catch (err) {
-        console.error('Error logging in user:', err)
-        res.status(500).json({message: "Error logging in user"})
+        console.error('Error adding user:', err)
+        res.status(500).json({ message: "Error adding user" })
+    }
+}
+
+exports.updateUser= async(req, res)=> {
+    try {
+        const user_id= req.params.user_id;
+        const errors = validationResult(req)
+        if (!errors.isEmpty()) {
+            return res.status(400).json({ errors: errors.array() })
+        }
+
+        const { phone, city, state, country } = req.body;
+
+        const user = await userService.updateUser({
+            user_id,
+            phone,
+            city,
+            state,
+            country
+        })
+
+        res.status(200).json({ message: "User updated successfully", user })
+    }
+    catch (err) {
+        console.error('Error updating user:', err)
+        res.status(500).json({ message: "Error updating user" })
+    }
+}
+
+exports.removeUser= async(req, res)=> {
+    try {
+        const user_id= req.params.user_id;
+
+        const user = await userService.removeUser(user_id)
+
+        res.status(200).json({ message: "User removed successfully", user })
+    }
+    catch (err) {
+        console.error('Error removing user:', err)
+        res.status(500).json({ message: "Error removing user" })
     }
 }

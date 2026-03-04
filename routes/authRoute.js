@@ -1,11 +1,11 @@
 const express= require('express')
 const { body }= require('express-validator')
-
+const verifyToken= require('../middlewares/authMiddleware')
 const router= express.Router()
-const {getUsers, registerUser, loginUser}= require('../controllers/userController')
+const { registerAuth, loginAuth, getAuthorizers}= require('../controllers/authController')
 
 router.get('', async (req, res)=> {
-    await getUsers(req, res)
+    await getAuthorizers(req, res)
 })
 
 router.post('/register', [
@@ -15,7 +15,7 @@ router.post('/register', [
     body('role').notEmpty().withMessage('Role is required')
 ], async (req, res)=> {
 
-    await registerUser(req, res)
+    await registerAuth(req, res)
 })
 
 router.post('/login', [
@@ -23,7 +23,7 @@ router.post('/login', [
     body('password').isLength({min: 6}).withMessage('Password must be at least 6 characters long'),
     body('role').notEmpty().withMessage('Role is required')
 ], async (req, res)=> {
-    await loginUser(req, res)
+    await loginAuth(req, res)
 })
 
 module.exports= router
